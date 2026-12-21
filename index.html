@@ -212,7 +212,7 @@ function gotWords(text, isFinal) {
   if (all) $('heard').textContent = `I heard: "${all}"`;
   clearTimeout(quietT);
   if (score(all, cur().es) >= 0.85) return finish();
-  quietT = setTimeout(finish, isFinal ? 400 : 1200);
+  quietT = setTimeout(finish, isFinal ? 600 : 1500);
 }
 function begin(stop) {
   heardText = ''; partial = ''; judged = false; stopFn = stop;
@@ -220,21 +220,43 @@ function begin(stop) {
   maxT = setTimeout(finish, 7000);
 }
 function startNative() {
-  const r = new SR(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
-  r.onresult = e => {
-    const res = e.results[e.results.length - 1];
-    let best = res[0].transcript, bestS = -1;
-    for (let k = 0; k < res.length; k++) { const s = score(res[k].transcript, cur().es); if (s > bestS) { bestS = s; best = res[k].transcript; } }
-    gotWords(best, res.isFinal);
+  // Keep the recognizer open until he speaks: Safari can close it after a short silence,
+  // so if it ends before any words came through, start it again until the time runs out.
+  let r = null, live = false, t0 = Date.now();
+  const make = () => {
+    r = new SR(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = true;
+    r.onstart = r.onaudiostart = () => {
+      if (!live && listening) { live = true; $('heard').textContent = '🎤 Go ahead, say the word now.'; }
+    };
+    r.onresult = e => {
+      // Look at every alternative the recognizer offers and keep the closest one.
+      let fin = '', inter = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        let best = res[0].transcript, bestS = -1;
+        for (let k = 0; k < res.length; k++) { const s = score(res[k].transcript, cur().es); if (s > bestS) { bestS = s; best = res[k].transcript; } }
+        res.isFinal ? fin += ' ' + best : inter += ' ' + best;
+      }
+      if (fin.trim()) gotWords(fin.trim(), true);
+      if (inter.trim()) gotWords(inter.trim(), false);
+    };
+    r.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        judged = true; clearTimeout(maxT); setMic(false);
+        noMic('The microphone isn\'t allowed here. Say each word out loud, then mark it yourself.');
+      }
+    };
+    r.onend = () => {
+      if (!listening || judged) return;
+      const nothing = !(heardText + partial).trim();
+      if (nothing && Date.now() - t0 < 9000) { try { make(); r.start(); } catch (e) { finish(); } }
+      else finish();
+    };
   };
-  r.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
-      judged = true; clearTimeout(maxT); setMic(false);
-      noMic('The microphone isn\'t allowed here. Say each word out loud, then mark it yourself.');
-    }
-  };
-  r.onend = () => { if (listening) finish(); };
-  begin(() => r.stop());
+  make();
+  begin(() => { try { r.stop(); } catch (e) {} });
+  clearTimeout(maxT); maxT = setTimeout(finish, 10000);
+  $('heard').textContent = 'Starting the mic… wait for "Go ahead."';
   try { r.start(); } catch (e) { finish(); }
 }
 function startDict() {
