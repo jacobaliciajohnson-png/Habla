@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#74acdf">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hablá">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Habla como porteño</title>
+<meta name="claude:search" content="A Spanish pronunciation practice app for Argentine Castellano. Pick a topic, see a word, say it into the microphone, and see whether it was recognized, with a score per topic. Light-blue and white flashcard trainer in the style of a language-learning drill.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1622);--ink:light-dark(#0e1b2a,#eef4fa);--sky:light-dark(#74acdf,#2c5f8f);--soft:light-dark(#eaf3fb,#13253a);--sun:#f6b40e;--ok:light-dark(#1f7a3d,#5fd38a);--bad:light-dark(#b3261e,#ff8a80);--mute:light-dark(#4b5b6b,#a9b8c7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.word{font-family:Archivo,Inter,sans-serif}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sky);color:#fff;padding:20px 16px 18px}
+header .in{max-width:900px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between}
+header h1{margin:0;font-size:clamp(30px,6vw,46px);line-height:1.05;color:#fff;text-shadow:0 1px 0 #0003}
+header p{margin:4px 0 0;color:#fff;opacity:.95}
+#score{font-weight:600;color:#fff}
+.topics{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;max-width:900px;margin:auto}
+.topics button{flex:none;background:var(--soft);color:var(--ink);padding:0 14px;font-size:14px;font-weight:600}
+.topics button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header><div class="in"><div><h1>Habla como porteño</h1><p>Say it, then see if it came through. Argentine Castellano.</p></div><div id="score"></div></div></header>
+<nav class="topics" id="topics" aria-label="Topics"></nav>
+
+<style>
+main{max-width:900px;margin:auto;padding:8px 16px 40px}
+.card{background:var(--soft);border-radius:24px;padding:28px 20px;text-align:center;border-top:10px solid var(--sun)}
+.count{color:var(--mute);font-size:14px}
+.word{font-size:clamp(40px,10vw,72px);font-weight:800;line-height:1.05;margin:14px 0 6px;overflow-wrap:anywhere}
+.en{font-size:19px;color:var(--mute);margin:0 0 6px}
+.tip{font-size:14px;color:var(--mute);min-height:1.4em}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:20px}
+.big{padding:0 22px;font-size:17px;font-weight:600;min-height:56px}
+#hear{background:var(--bg);color:var(--ink);border:2px solid var(--sky)}
+#mic{background:var(--ink);color:var(--bg);min-width:170px}
+#mic.on{background:var(--bad);color:#fff}
+.heard{margin-top:18px;font-size:17px;min-height:1.6em}
+.result{font-size:24px;font-weight:800;font-family:Archivo,sans-serif;min-height:1.4em;margin-top:6px}
+.result.ok{color:var(--ok)}.result.close{color:var(--sun)}.result.no{color:var(--bad)}
+.self{display:none}.self.show{display:flex}
+.self button{background:var(--bg);color:var(--ink);border:2px solid var(--mute);padding:0 18px}
+.nav{display:flex;gap:12px;justify-content:space-between;margin-top:16px}
+.nav button{background:transparent;color:var(--ink);border:2px solid var(--soft);padding:0 18px;font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:22px;line-height:1.5}
+.bar{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--ok)}
+.stats{margin-top:28px}
+.stats h2{font-size:22px;margin:0 0 10px}
+.st{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:4px 12px;align-items:center;margin-bottom:10px;font-size:14px}
+</style>
+<main>
+<section class="card" aria-live="polite">
+<div class="count" id="count"></div>
+<div class="word" id="word"></div>
+<p class="en" id="en"></p>
+<div class="tip" id="tip"></div>
+<div class="row">
+<button class="big" id="mic">🎤 Say it</button>
+</div>
+<div class="heard" id="heard"></div>
+<div class="result" id="result"></div>
+<div class="row self" id="self"><button id="gotit">I said it right</button><button id="missed">Practice again</button></div>
+</section>
+<div class="nav"><button id="prev">← Back</button><button id="reveal" style="display:none"></button><button id="next">Next →</button></div>
+<p class="note" id="mode"></p>
+<section class="stats"><h2>Your progress</h2><div id="stats"></div><button id="reset" class="big" style="background:var(--soft);color:var(--ink);margin-top:8px">Reset progress</button></section>
+<p class="note">The check compares what the speech recognizer heard with the word. A match means the word came through clearly. It can't grade accent in detail, like the Argentine "sh" sound in <b>calle</b> or <b>yo</b>.</p>
+</main>
+
+<script>
+const DATA = [{"t": "Greetings & basics", "es": "hola", "en": "hello"}, {"t": "Greetings & basics", "es": "chau", "en": "bye"}, {"t": "Greetings & basics", "es": "buen día", "en": "good morning (Argentines say this, not \"buenos días\")"}, {"t": "Greetings & basics", "es": "buenas tardes", "en": "good afternoon"}, {"t": "Greetings & basics", "es": "buenas noches", "en": "good evening / good night"}, {"t": "Greetings & basics", "es": "buenas", "en": "hi (casual, any time of day)"}, {"t": "Greetings & basics", "es": "¿cómo andás?", "en": "how's it going?"}, {"t": "Greetings & basics", "es": "¿qué tal?", "en": "how are you?"}, {"t": "Greetings & basics", "es": "¿todo bien?", "en": "all good?"}, {"t": "Greetings & basics", "es": "bien", "en": "good / well"}, {"t": "Greetings & basics", "es": "mal", "en": "bad"}, {"t": "Greetings & basics", "es": "más o menos", "en": "so-so"}, {"t": "Greetings & basics", "es": "gracias", "en": "thank you"}, {"t": "Greetings & basics", "es": "muchas gracias", "en": "thank you very much"}, {"t": "Greetings & basics", "es": "de nada", "en": "you're welcome"}, {"t": "Greetings & basics", "es": "por favor", "en": "please"}, {"t": "Greetings & basics", "es": "perdón", "en": "sorry"}, {"t": "Greetings & basics", "es": "permiso", "en": "excuse me (to get past someone)"}, {"t": "Greetings & basics", "es": "disculpá", "en": "excuse me (to get attention)"}, {"t": "Greetings & basics", "es": "sí", "en": "yes"}, {"t": "Greetings & basics", "es": "no", "en": "no"}, {"t": "Greetings & basics", "es": "nos vemos", "en": "see you"}, {"t": "Greetings & basics", "es": "hasta luego", "en": "see you later"}, {"t": "Greetings & basics", "es": "hasta mañana", "en": "see you tomorrow"}, {"t": "Greetings & basics", "es": "mucho gusto", "en": "nice to meet you"}, {"t": "Greetings & basics", "es": "encantado / encantada", "en": "delighted (to meet you)"}, {"t": "Greetings & basics", "es": "me llamo…", "en": "my name is…"}, {"t": "Greetings & basics", "es": "¿cómo te llamás?", "en": "what's your name?"}, {"t": "Greetings & basics", "es": "¿de dónde sos?", "en": "where are you from?"}, {"t": "Greetings & basics", "es": "soy de…", "en": "I'm from…"}, {"t": "Greetings & basics", "es": "bienvenido / bienvenida", "en": "welcome"}, {"t": "Greetings & basics", "es": "¡suerte!", "en": "good luck!"}, {"t": "Greetings & basics", "es": "felicitaciones", "en": "congratulations"}, {"t": "Greetings & basics", "es": "feliz cumpleaños", "en": "happy birthday"}, {"t": "Greetings & basics", "es": "¿hablás inglés?", "en": "do you speak English?"}, {"t": "Greetings & basics", "es": "no entiendo", "en": "I don't understand"}, {"t": "Greetings & basics", "es": "¿me repetís?", "en": "can you repeat that?"}, {"t": "Greetings & basics", "es": "más despacio", "en": "slower"}, {"t": "Greetings & basics", "es": "¿cuánto sale?", "en": "how much is it? (Argentine; also \"¿cuánto cuesta?\")"}, {"t": "Greetings & basics", "es": "¿dónde está…?", "en": "where is…?"}, {"t": "People & family", "es": "persona", "en": "person"}, {"t": "People & family", "es": "gente", "en": "people"}, {"t": "People & family", "es": "hombre", "en": "man"}, {"t": "People & family", "es": "mujer", "en": "woman / wife"}, {"t": "People & family", "es": "chico", "en": "boy / young guy"}, {"t": "People & family", "es": "chica", "en": "girl / young woman"}, {"t": "People & family", "es": "nene", "en": "little boy"}, {"t": "People & family", "es": "nena", "en": "little girl"}, {"t": "People & family", "es": "bebé", "en": "baby"}, {"t": "People & family", "es": "papá", "en": "dad"}, {"t": "People & family", "es": "mamá", "en": "mom"}, {"t": "People & family", "es": "padres", "en": "parents"}, {"t": "People & family", "es": "hijo", "en": "son"}, {"t": "People & family", "es": "hija", "en": "daughter"}, {"t": "People & family", "es": "hijos", "en": "children (your kids)"}, {"t": "People & family", "es": "hermano", "en": "brother"}, {"t": "People & family", "es": "hermana", "en": "sister"}, {"t": "People & family", "es": "abuelo", "en": "grandfather"}, {"t": "People & family", "es": "abuela", "en": "grandmother"}, {"t": "People & family", "es": "nieto", "en": "grandson"}, {"t": "People & family", "es": "nieta", "en": "granddaughter"}, {"t": "People & family", "es": "tío", "en": "uncle"}, {"t": "People & family", "es": "tía", "en": "aunt"}, {"t": "People & family", "es": "primo", "en": "cousin (male)"}, {"t": "People & family", "es": "prima", "en": "cousin (female)"}, {"t": "People & family", "es": "sobrino", "en": "nephew"}, {"t": "People & family", "es": "sobrina", "en": "niece"}, {"t": "People & family", "es": "marido", "en": "husband"}, {"t": "People & family", "es": "esposa", "en": "wife"}, {"t": "People & family", "es": "novio", "en": "boyfriend / fiancé"}, {"t": "People & family", "es": "novia", "en": "girlfriend / fiancée"}, {"t": "People & family", "es": "suegro", "en": "father-in-law"}, {"t": "People & family", "es": "suegra", "en": "mother-in-law"}, {"t": "People & family", "es": "cuñado", "en": "brother-in-law"}, {"t": "People & family", "es": "cuñada", "en": "sister-in-law"}, {"t": "People & family", "es": "familia", "en": "family"}, {"t": "People & family", "es": "amigo", "en": "friend (male)"}, {"t": "People & family", "es": "amiga", "en": "friend (female)"}, {"t": "People & family", "es": "vecino", "en": "neighbor"}, {"t": "People & family", "es": "jefe", "en": "boss"}, {"t": "People & family", "es": "compañero", "en": "coworker / classmate"}, {"t": "People & family", "es": "señor", "en": "sir / Mr."}, {"t": "People & family", "es": "señora", "en": "ma'am / Mrs."}, {"t": "People & family", "es": "maestro / maestra", "en": "teacher (grade school)"}, {"t": "People & family", "es": "profesor / profesora", "en": "teacher (high school, university)"}, {"t": "People & family", "es": "médico", "en": "doctor"}, {"t": "People & family", "es": "policía", "en": "police officer"}, {"t": "People & family", "es": "mozo", "en": "waiter (Argentine)"}, {"t": "People & family", "es": "pibe", "en": "kid / guy (Argentine, casual)"}, {"t": "People & family", "es": "piba", "en": "girl / young woman (Argentine, casual)"}, {"t": "Food & drink", "es": "comida", "en": "food / meal"}, {"t": "Food & drink", "es": "desayuno", "en": "breakfast"}, {"t": "Food & drink", "es": "almuerzo", "en": "lunch"}, {"t": "Food & drink", "es": "merienda", "en": "afternoon snack (around 5 pm)"}, {"t": "Food & drink", "es": "cena", "en": "dinner (usually 9–10 pm)"}, {"t": "Food & drink", "es": "pan", "en": "bread"}, {"t": "Food & drink", "es": "manteca", "en": "butter (Argentine; elsewhere \"mantequilla\")"}, {"t": "Food & drink", "es": "queso", "en": "cheese"}, {"t": "Food & drink", "es": "jamón", "en": "ham"}, {"t": "Food & drink", "es": "huevo", "en": "egg"}, {"t": "Food & drink", "es": "leche", "en": "milk"}, {"t": "Food & drink", "es": "crema", "en": "cream"}, {"t": "Food & drink", "es": "dulce de leche", "en": "caramel spread"}, {"t": "Food & drink", "es": "medialuna", "en": "croissant (Argentine)"}, {"t": "Food & drink", "es": "facturas", "en": "pastries"}, {"t": "Food & drink", "es": "alfajor", "en": "cookie sandwich with dulce de leche"}, {"t": "Food & drink", "es": "torta", "en": "cake"}, {"t": "Food & drink", "es": "helado", "en": "ice cream"}, {"t": "Food & drink", "es": "postre", "en": "dessert"}, {"t": "Food & drink", "es": "carne", "en": "meat / beef"}, {"t": "Food & drink", "es": "asado", "en": "barbecue"}, {"t": "Food & drink", "es": "bife", "en": "steak"}, {"t": "Food & drink", "es": "milanesa", "en": "breaded cutlet"}, {"t": "Food & drink", "es": "chorizo", "en": "sausage"}, {"t": "Food & drink", "es": "choripán", "en": "sausage sandwich"}, {"t": "Food & drink", "es": "morcilla", "en": "blood sausage"}, {"t": "Food & drink", "es": "provoleta", "en": "grilled provolone"}, {"t": "Food & drink", "es": "chimichurri", "en": "herb and garlic sauce"}, {"t": "Food & drink", "es": "pollo", "en": "chicken"}, {"t": "Food & drink", "es": "pescado", "en": "fish"}, {"t": "Food & drink", "es": "empanada", "en": "stuffed pastry"}, {"t": "Food & drink", "es": "pizza", "en": "pizza"}, {"t": "Food & drink", "es": "fainá", "en": "chickpea flatbread (eaten on pizza)"}, {"t": "Food & drink", "es": "fideos", "en": "pasta / noodles"}, {"t": "Food & drink", "es": "ñoquis", "en": "gnocchi"}, {"t": "Food & drink", "es": "arroz", "en": "rice"}, {"t": "Food & drink", "es": "ensalada", "en": "salad"}, {"t": "Food & drink", "es": "papa", "en": "potato"}, {"t": "Food & drink", "es": "batata", "en": "sweet potato"}, {"t": "Food & drink", "es": "tomate", "en": "tomato"}, {"t": "Food & drink", "es": "cebolla", "en": "onion"}, {"t": "Food & drink", "es": "ajo", "en": "garlic"}, {"t": "Food & drink", "es": "lechuga", "en": "lettuce"}, {"t": "Food & drink", "es": "choclo", "en": "corn (Argentine; elsewhere \"maíz\")"}, {"t": "Food & drink", "es": "palta", "en": "avocado (Argentine; elsewhere \"aguacate\")"}, {"t": "Food & drink", "es": "morrón", "en": "bell pepper (Argentine)"}, {"t": "Food & drink", "es": "zapallo", "en": "squash / pumpkin"}, {"t": "Food & drink", "es": "poroto", "en": "bean (Argentine; elsewhere \"frijol\")"}, {"t": "Food & drink", "es": "arveja", "en": "pea"}, {"t": "Food & drink", "es": "frutilla", "en": "strawberry (Argentine; elsewhere \"fresa\")"}, {"t": "Food & drink", "es": "durazno", "en": "peach (Argentine; elsewhere \"melocotón\")"}, {"t": "Food & drink", "es": "ananá", "en": "pineapple (Argentine; elsewhere \"piña\")"}, {"t": "Food & drink", "es": "banana", "en": "banana"}, {"t": "Food & drink", "es": "manzana", "en": "apple"}, {"t": "Food & drink", "es": "naranja", "en": "orange"}, {"t": "Food & drink", "es": "limón", "en": "lemon"}, {"t": "Food & drink", "es": "sal", "en": "salt"}, {"t": "Food & drink", "es": "pimienta", "en": "pepper (spice)"}, {"t": "Food & drink", "es": "azúcar", "en": "sugar"}, {"t": "Food & drink", "es": "aceite", "en": "oil"}, {"t": "Food & drink", "es": "mate", "en": "mate (the national tea drink)"}, {"t": "Food & drink", "es": "yerba", "en": "the dried leaves for mate"}, {"t": "Food & drink", "es": "bombilla", "en": "metal straw for mate"}, {"t": "Food & drink", "es": "café", "en": "coffee"}, {"t": "Food & drink", "es": "cortado", "en": "espresso with a little milk"}, {"t": "Food & drink", "es": "té", "en": "tea"}, {"t": "Food & drink", "es": "agua", "en": "water"}, {"t": "Food & drink", "es": "agua con gas", "en": "sparkling water"}, {"t": "Food & drink", "es": "jugo", "en": "juice"}, {"t": "Food & drink", "es": "gaseosa", "en": "soda"}, {"t": "Food & drink", "es": "cerveza", "en": "beer"}, {"t": "Food & drink", "es": "vino", "en": "wine"}, {"t": "Food & drink", "es": "la cuenta", "en": "the check"}, {"t": "Food & drink", "es": "propina", "en": "tip"}, {"t": "Food & drink", "es": "plato", "en": "plate / dish"}, {"t": "Home", "es": "casa", "en": "house / home"}, {"t": "Home", "es": "departamento", "en": "apartment (often shortened to \"depto\")"}, {"t": "Home", "es": "puerta", "en": "door"}, {"t": "Home", "es": "ventana", "en": "window"}, {"t": "Home", "es": "pieza", "en": "bedroom (Argentine; also \"dormitorio\")"}, {"t": "Home", "es": "living", "en": "living room (Argentine)"}, {"t": "Home", "es": "comedor", "en": "dining room"}, {"t": "Home", "es": "cocina", "en": "kitchen / stove"}, {"t": "Home", "es": "baño", "en": "bathroom"}, {"t": "Home", "es": "patio", "en": "yard / patio"}, {"t": "Home", "es": "balcón", "en": "balcony"}, {"t": "Home", "es": "terraza", "en": "rooftop / terrace"}, {"t": "Home", "es": "jardín", "en": "garden"}, {"t": "Home", "es": "cochera", "en": "garage / parking spot (Argentine)"}, {"t": "Home", "es": "escalera", "en": "stairs / ladder"}, {"t": "Home", "es": "ascensor", "en": "elevator"}, {"t": "Home", "es": "piso", "en": "floor / story"}, {"t": "Home", "es": "pared", "en": "wall"}, {"t": "Home", "es": "techo", "en": "roof / ceiling"}, {"t": "Home", "es": "llave", "en": "key"}, {"t": "Home", "es": "cama", "en": "bed"}, {"t": "Home", "es": "almohada", "en": "pillow"}, {"t": "Home", "es": "sábana", "en": "sheet"}, {"t": "Home", "es": "frazada", "en": "blanket (Argentine; elsewhere \"manta\")"}, {"t": "Home", "es": "mesa", "en": "table"}, {"t": "Home", "es": "silla", "en": "chair"}, {"t": "Home", "es": "sillón", "en": "armchair / sofa"}, {"t": "Home", "es": "placard", "en": "closet (Argentine)"}, {"t": "Home", "es": "heladera", "en": "refrigerator (Argentine; elsewhere \"nevera\")"}, {"t": "Home", "es": "horno", "en": "oven"}, {"t": "Home", "es": "hornalla", "en": "stove burner (Argentine)"}, {"t": "Home", "es": "microondas", "en": "microwave"}, {"t": "Home", "es": "pava", "en": "kettle (Argentine; used for mate)"}, {"t": "Home", "es": "lavarropas", "en": "washing machine (Argentine)"}, {"t": "Home", "es": "canilla", "en": "faucet (Argentine; elsewhere \"grifo\")"}, {"t": "Home", "es": "ducha", "en": "shower"}, {"t": "Home", "es": "inodoro", "en": "toilet"}, {"t": "Home", "es": "toalla", "en": "towel"}, {"t": "Home", "es": "jabón", "en": "soap"}, {"t": "Home", "es": "espejo", "en": "mirror"}, {"t": "Home", "es": "luz", "en": "light / electricity"}, {"t": "Home", "es": "enchufe", "en": "outlet / plug"}, {"t": "Home", "es": "tele", "en": "TV"}, {"t": "Home", "es": "computadora", "en": "computer (Argentine; Spain says \"ordenador\")"}, {"t": "Home", "es": "celular", "en": "cell phone"}, {"t": "Home", "es": "cargador", "en": "charger"}, {"t": "Home", "es": "tacho de basura", "en": "trash can (Argentine)"}, {"t": "Home", "es": "vaso", "en": "glass (for drinking)"}, {"t": "Home", "es": "taza", "en": "cup / mug"}, {"t": "Home", "es": "cubiertos", "en": "silverware"}, {"t": "City, transport & places", "es": "ciudad", "en": "city"}, {"t": "City, transport & places", "es": "barrio", "en": "neighborhood"}, {"t": "City, transport & places", "es": "calle", "en": "street"}, {"t": "City, transport & places", "es": "avenida", "en": "avenue"}, {"t": "City, transport & places", "es": "esquina", "en": "corner"}, {"t": "City, transport & places", "es": "cuadra", "en": "city block"}, {"t": "City, transport & places", "es": "vereda", "en": "sidewalk (Argentine; elsewhere \"acera\")"}, {"t": "City, transport & places", "es": "semáforo", "en": "traffic light"}, {"t": "City, transport & places", "es": "plaza", "en": "square / plaza"}, {"t": "City, transport & places", "es": "parque", "en": "park"}, {"t": "City, transport & places", "es": "centro", "en": "downtown"}, {"t": "City, transport & places", "es": "colectivo", "en": "city bus (Argentine; slang \"bondi\")"}, {"t": "City, transport & places", "es": "subte", "en": "subway (Buenos Aires)"}, {"t": "City, transport & places", "es": "tren", "en": "train"}, {"t": "City, transport & places", "es": "estación", "en": "station"}, {"t": "City, transport & places", "es": "parada", "en": "bus stop"}, {"t": "City, transport & places", "es": "taxi", "en": "taxi"}, {"t": "City, transport & places", "es": "remís", "en": "hired car / car service (Argentine)"}, {"t": "City, transport & places", "es": "auto", "en": "car (Argentine; elsewhere \"coche\" or \"carro\")"}, {"t": "City, transport & places", "es": "bici", "en": "bike"}, {"t": "City, transport & places", "es": "moto", "en": "motorcycle"}, {"t": "City, transport & places", "es": "avión", "en": "airplane"}, {"t": "City, transport & places", "es": "aeropuerto", "en": "airport"}, {"t": "City, transport & places", "es": "pasaje", "en": "ticket (bus or plane)"}, {"t": "City, transport & places", "es": "SUBE", "en": "the transit card for bus, subway and train"}, {"t": "City, transport & places", "es": "valija", "en": "suitcase (Argentine; elsewhere \"maleta\")"}, {"t": "City, transport & places", "es": "mochila", "en": "backpack"}, {"t": "City, transport & places", "es": "mapa", "en": "map"}, {"t": "City, transport & places", "es": "nafta", "en": "gasoline (Argentine)"}, {"t": "City, transport & places", "es": "ruta", "en": "highway"}, {"t": "City, transport & places", "es": "estacionamiento", "en": "parking lot"}, {"t": "City, transport & places", "es": "hotel", "en": "hotel"}, {"t": "City, transport & places", "es": "banco", "en": "bank / bench"}, {"t": "City, transport & places", "es": "cajero", "en": "ATM"}, {"t": "City, transport & places", "es": "plata", "en": "money (everyday word)"}, {"t": "City, transport & places", "es": "efectivo", "en": "cash"}, {"t": "City, transport & places", "es": "tarjeta", "en": "card (credit/debit)"}, {"t": "City, transport & places", "es": "cambio", "en": "change / currency exchange"}, {"t": "City, transport & places", "es": "negocio", "en": "shop / store"}, {"t": "City, transport & places", "es": "kiosco", "en": "corner shop for snacks and drinks"}, {"t": "City, transport & places", "es": "almacén", "en": "small grocery store"}, {"t": "City, transport & places", "es": "supermercado", "en": "supermarket (\"súper\")"}, {"t": "City, transport & places", "es": "farmacia", "en": "pharmacy"}, {"t": "City, transport & places", "es": "hospital", "en": "hospital"}, {"t": "City, transport & places", "es": "iglesia", "en": "church"}, {"t": "City, transport & places", "es": "colegio", "en": "school"}, {"t": "City, transport & places", "es": "oficina", "en": "office"}, {"t": "City, transport & places", "es": "correo", "en": "post office / mail"}, {"t": "City, transport & places", "es": "restaurante", "en": "restaurant"}, {"t": "City, transport & places", "es": "cine", "en": "movie theater"}, {"t": "City, transport & places", "es": "museo", "en": "museum"}, {"t": "City, transport & places", "es": "playa", "en": "beach"}, {"t": "City, transport & places", "es": "río", "en": "river"}, {"t": "City, transport & places", "es": "montaña", "en": "mountain"}, {"t": "City, transport & places", "es": "izquierda", "en": "left"}, {"t": "City, transport & places", "es": "derecha", "en": "right"}, {"t": "City, transport & places", "es": "derecho", "en": "straight ahead"}, {"t": "City, transport & places", "es": "cerca", "en": "near"}, {"t": "City, transport & places", "es": "lejos", "en": "far"}, {"t": "City, transport & places", "es": "acá", "en": "here (Argentines prefer \"acá\" over \"aquí\")"}, {"t": "Time, days, months, numbers", "es": "lunes", "en": "Monday"}, {"t": "Time, days, months, numbers", "es": "martes", "en": "Tuesday"}, {"t": "Time, days, months, numbers", "es": "miércoles", "en": "Wednesday"}, {"t": "Time, days, months, numbers", "es": "jueves", "en": "Thursday"}, {"t": "Time, days, months, numbers", "es": "viernes", "en": "Friday"}, {"t": "Time, days, months, numbers", "es": "sábado", "en": "Saturday"}, {"t": "Time, days, months, numbers", "es": "domingo", "en": "Sunday"}, {"t": "Time, days, months, numbers", "es": "enero", "en": "January"}, {"t": "Time, days, months, numbers", "es": "febrero", "en": "February"}, {"t": "Time, days, months, numbers", "es": "marzo", "en": "March"}, {"t": "Time, days, months, numbers", "es": "abril", "en": "April"}, {"t": "Time, days, months, numbers", "es": "mayo", "en": "May"}, {"t": "Time, days, months, numbers", "es": "junio", "en": "June"}, {"t": "Time, days, months, numbers", "es": "julio", "en": "July"}, {"t": "Time, days, months, numbers", "es": "agosto", "en": "August"}, {"t": "Time, days, months, numbers", "es": "septiembre", "en": "September"}, {"t": "Time, days, months, numbers", "es": "octubre", "en": "October"}, {"t": "Time, days, months, numbers", "es": "noviembre", "en": "November"}, {"t": "Time, days, months, numbers", "es": "diciembre", "en": "December"}, {"t": "Time, days, months, numbers", "es": "cero", "en": "0"}, {"t": "Time, days, months, numbers", "es": "uno", "en": "1"}, {"t": "Time, days, months, numbers", "es": "dos", "en": "2"}, {"t": "Time, days, months, numbers", "es": "tres", "en": "3"}, {"t": "Time, days, months, numbers", "es": "cuatro", "en": "4"}, {"t": "Time, days, months, numbers", "es": "cinco", "en": "5"}, {"t": "Time, days, months, numbers", "es": "seis", "en": "6"}, {"t": "Time, days, months, numbers", "es": "siete", "en": "7"}, {"t": "Time, days, months, numbers", "es": "ocho", "en": "8"}, {"t": "Time, days, months, numbers", "es": "nueve", "en": "9"}, {"t": "Time, days, months, numbers", "es": "diez", "en": "10"}, {"t": "Time, days, months, numbers", "es": "once", "en": "11"}, {"t": "Time, days, months, numbers", "es": "doce", "en": "12"}, {"t": "Time, days, months, numbers", "es": "trece", "en": "13"}, {"t": "Time, days, months, numbers", "es": "catorce", "en": "14"}, {"t": "Time, days, months, numbers", "es": "quince", "en": "15"}, {"t": "Time, days, months, numbers", "es": "veinte", "en": "20"}, {"t": "Time, days, months, numbers", "es": "treinta", "en": "30"}, {"t": "Time, days, months, numbers", "es": "cuarenta", "en": "40"}, {"t": "Time, days, months, numbers", "es": "cincuenta", "en": "50"}, {"t": "Time, days, months, numbers", "es": "cien", "en": "100"}, {"t": "Time, days, months, numbers", "es": "mil", "en": "1,000"}, {"t": "Time, days, months, numbers", "es": "hoy", "en": "today"}, {"t": "Time, days, months, numbers", "es": "mañana", "en": "tomorrow / morning"}, {"t": "Time, days, months, numbers", "es": "ayer", "en": "yesterday"}, {"t": "Time, days, months, numbers", "es": "ahora", "en": "now"}, {"t": "Time, days, months, numbers", "es": "ya", "en": "already / right now"}, {"t": "Time, days, months, numbers", "es": "después", "en": "after / later"}, {"t": "Time, days, months, numbers", "es": "antes", "en": "before"}, {"t": "Time, days, months, numbers", "es": "temprano", "en": "early"}, {"t": "Time, days, months, numbers", "es": "tarde", "en": "late / afternoon"}, {"t": "Time, days, months, numbers", "es": "siempre", "en": "always"}, {"t": "Time, days, months, numbers", "es": "nunca", "en": "never"}, {"t": "Time, days, months, numbers", "es": "a veces", "en": "sometimes"}, {"t": "Time, days, months, numbers", "es": "día", "en": "day"}, {"t": "Time, days, months, numbers", "es": "semana", "en": "week"}, {"t": "Time, days, months, numbers", "es": "mes", "en": "month"}, {"t": "Time, days, months, numbers", "es": "año", "en": "year"}, {"t": "Time, days, months, numbers", "es": "hora", "en": "hour / time"}, {"t": "Time, days, months, numbers", "es": "minuto", "en": "minute"}, {"t": "Time, days, months, numbers", "es": "fin de semana", "en": "weekend"}, {"t": "Time, days, months, numbers", "es": "noche", "en": "night"}, {"t": "Time, days, months, numbers", "es": "mediodía", "en": "noon"}, {"t": "Time, days, months, numbers", "es": "madrugada", "en": "early morning (after midnight)"}, {"t": "Time, days, months, numbers", "es": "feriado", "en": "public holiday"}, {"t": "Time, days, months, numbers", "es": "vacaciones", "en": "vacation"}, {"t": "Time, days, months, numbers", "es": "primavera", "en": "spring"}, {"t": "Time, days, months, numbers", "es": "verano", "en": "summer"}, {"t": "Time, days, months, numbers", "es": "otoño", "en": "fall"}, {"t": "Time, days, months, numbers", "es": "invierno", "en": "winter"}, {"t": "Time, days, months, numbers", "es": "¿qué hora es?", "en": "what time is it?"}, {"t": "Body, health, clothing", "es": "cabeza", "en": "head"}, {"t": "Body, health, clothing", "es": "cara", "en": "face"}, {"t": "Body, health, clothing", "es": "ojo", "en": "eye"}, {"t": "Body, health, clothing", "es": "nariz", "en": "nose"}, {"t": "Body, health, clothing", "es": "boca", "en": "mouth"}, {"t": "Body, health, clothing", "es": "diente", "en": "tooth"}, {"t": "Body, health, clothing", "es": "oreja", "en": "ear"}, {"t": "Body, health, clothing", "es": "pelo", "en": "hair"}, {"t": "Body, health, clothing", "es": "cuello", "en": "neck"}, {"t": "Body, health, clothing", "es": "hombro", "en": "shoulder"}, {"t": "Body, health, clothing", "es": "brazo", "en": "arm"}, {"t": "Body, health, clothing", "es": "mano", "en": "hand"}, {"t": "Body, health, clothing", "es": "dedo", "en": "finger / toe"}, {"t": "Body, health, clothing", "es": "pecho", "en": "chest"}, {"t": "Body, health, clothing", "es": "panza", "en": "belly (Argentine, everyday)"}, {"t": "Body, health, clothing", "es": "espalda", "en": "back"}, {"t": "Body, health, clothing", "es": "pierna", "en": "leg"}, {"t": "Body, health, clothing", "es": "rodilla", "en": "knee"}, {"t": "Body, health, clothing", "es": "pie", "en": "foot"}, {"t": "Body, health, clothing", "es": "corazón", "en": "heart"}, {"t": "Body, health, clothing", "es": "dolor", "en": "pain"}, {"t": "Body, health, clothing", "es": "me duele…", "en": "my … hurts"}, {"t": "Body, health, clothing", "es": "enfermo / enferma", "en": "sick"}, {"t": "Body, health, clothing", "es": "cansado / cansada", "en": "tired"}, {"t": "Body, health, clothing", "es": "fiebre", "en": "fever"}, {"t": "Body, health, clothing", "es": "resfrío", "en": "cold (Argentine; elsewhere \"resfriado\")"}, {"t": "Body, health, clothing", "es": "tos", "en": "cough"}, {"t": "Body, health, clothing", "es": "remedio", "en": "medicine"}, {"t": "Body, health, clothing", "es": "pastilla", "en": "pill"}, {"t": "Body, health, clothing", "es": "guardia", "en": "emergency room (Argentine)"}, {"t": "Body, health, clothing", "es": "turno", "en": "appointment (Argentine)"}, {"t": "Body, health, clothing", "es": "ambulancia", "en": "ambulance"}, {"t": "Body, health, clothing", "es": "ayuda", "en": "help"}, {"t": "Body, health, clothing", "es": "alergia", "en": "allergy"}, {"t": "Body, health, clothing", "es": "curita", "en": "bandage / Band-Aid (Argentine)"}, {"t": "Body, health, clothing", "es": "ropa", "en": "clothes"}, {"t": "Body, health, clothing", "es": "remera", "en": "T-shirt (Argentine; elsewhere \"camiseta\")"}, {"t": "Body, health, clothing", "es": "camisa", "en": "button-up shirt"}, {"t": "Body, health, clothing", "es": "pantalón", "en": "pants"}, {"t": "Body, health, clothing", "es": "pollera", "en": "skirt (Argentine; elsewhere \"falda\")"}, {"t": "Body, health, clothing", "es": "vestido", "en": "dress"}, {"t": "Body, health, clothing", "es": "campera", "en": "jacket (Argentine; elsewhere \"chaqueta\")"}, {"t": "Body, health, clothing", "es": "buzo", "en": "sweatshirt / hoodie (Argentine)"}, {"t": "Body, health, clothing", "es": "saco", "en": "sport coat / blazer"}, {"t": "Body, health, clothing", "es": "medias", "en": "socks (Argentine; elsewhere \"calcetines\")"}, {"t": "Body, health, clothing", "es": "zapatos", "en": "shoes"}, {"t": "Body, health, clothing", "es": "zapatillas", "en": "sneakers"}, {"t": "Body, health, clothing", "es": "ojotas", "en": "flip-flops (Argentine)"}, {"t": "Body, health, clothing", "es": "gorra", "en": "ball cap"}, {"t": "Body, health, clothing", "es": "anteojos", "en": "glasses (Argentine; elsewhere \"gafas\")"}, {"t": "Body, health, clothing", "es": "malla", "en": "swimsuit (Argentine)"}, {"t": "Body, health, clothing", "es": "cinturón", "en": "belt"}, {"t": "Body, health, clothing", "es": "bufanda", "en": "scarf"}, {"t": "Body, health, clothing", "es": "guantes", "en": "gloves"}, {"t": "Body, health, clothing", "es": "paraguas", "en": "umbrella"}, {"t": "Common verbs, adjectives & small words", "es": "ser", "en": "to be (who/what something is)"}, {"t": "Common verbs, adjectives & small words", "es": "estar", "en": "to be (where, how you feel)"}, {"t": "Common verbs, adjectives & small words", "es": "tener", "en": "to have"}, {"t": "Common verbs, adjectives & small words", "es": "hacer", "en": "to do / to make"}, {"t": "Common verbs, adjectives & small words", "es": "ir", "en": "to go"}, {"t": "Common verbs, adjectives & small words", "es": "venir", "en": "to come"}, {"t": "Common verbs, adjectives & small words", "es": "querer", "en": "to want / to love"}, {"t": "Common verbs, adjectives & small words", "es": "poder", "en": "can / to be able to"}, {"t": "Common verbs, adjectives & small words", "es": "saber", "en": "to know (facts)"}, {"t": "Common verbs, adjectives & small words", "es": "conocer", "en": "to know (people, places)"}, {"t": "Common verbs, adjectives & small words", "es": "decir", "en": "to say / to tell"}, {"t": "Common verbs, adjectives & small words", "es": "hablar", "en": "to speak"}, {"t": "Common verbs, adjectives & small words", "es": "comer", "en": "to eat"}, {"t": "Common verbs, adjectives & small words", "es": "tomar", "en": "to drink / to take"}, {"t": "Common verbs, adjectives & small words", "es": "vivir", "en": "to live"}, {"t": "Common verbs, adjectives & small words", "es": "trabajar", "en": "to work"}, {"t": "Common verbs, adjectives & small words", "es": "ver", "en": "to see"}, {"t": "Common verbs, adjectives & small words", "es": "mirar", "en": "to look at / to watch"}, {"t": "Common verbs, adjectives & small words", "es": "escuchar", "en": "to listen"}, {"t": "Common verbs, adjectives & small words", "es": "dar", "en": "to give"}, {"t": "Common verbs, adjectives & small words", "es": "poner", "en": "to put"}, {"t": "Common verbs, adjectives & small words", "es": "salir", "en": "to go out / to leave"}, {"t": "Common verbs, adjectives & small words", "es": "llegar", "en": "to arrive"}, {"t": "Common verbs, adjectives & small words", "es": "buscar", "en": "to look for"}, {"t": "Common verbs, adjectives & small words", "es": "comprar", "en": "to buy"}, {"t": "Common verbs, adjectives & small words", "es": "pagar", "en": "to pay"}, {"t": "Common verbs, adjectives & small words", "es": "entender", "en": "to understand"}, {"t": "Common verbs, adjectives & small words", "es": "necesitar", "en": "to need"}, {"t": "Common verbs, adjectives & small words", "es": "gustar", "en": "to like (\"me gusta\" = I like it)"}, {"t": "Common verbs, adjectives & small words", "es": "dormir", "en": "to sleep"}, {"t": "Common verbs, adjectives & small words", "es": "bueno", "en": "good"}, {"t": "Common verbs, adjectives & small words", "es": "malo", "en": "bad"}, {"t": "Common verbs, adjectives & small words", "es": "grande", "en": "big"}, {"t": "Common verbs, adjectives & small words", "es": "largo", "en": "long"}, {"t": "Common verbs, adjectives & small words", "es": "lindo", "en": "pretty / nice (very common in Argentina)"}, {"t": "Common verbs, adjectives & small words", "es": "feo", "en": "ugly"}, {"t": "Common verbs, adjectives & small words", "es": "nuevo", "en": "new"}, {"t": "Common verbs, adjectives & small words", "es": "viejo", "en": "old"}, {"t": "Common verbs, adjectives & small words", "es": "caro", "en": "expensive"}, {"t": "Common verbs, adjectives & small words", "es": "barato", "en": "cheap"}, {"t": "Common verbs, adjectives & small words", "es": "rico", "en": "tasty / rich"}, {"t": "Common verbs, adjectives & small words", "es": "caliente", "en": "hot (temperature)"}, {"t": "Common verbs, adjectives & small words", "es": "frío", "en": "cold"}, {"t": "Common verbs, adjectives & small words", "es": "fácil", "en": "easy"}, {"t": "Common verbs, adjectives & small words", "es": "difícil", "en": "hard"}, {"t": "Common verbs, adjectives & small words", "es": "contento", "en": "happy"}, {"t": "Common verbs, adjectives & small words", "es": "triste", "en": "sad"}, {"t": "Common verbs, adjectives & small words", "es": "rápido", "en": "fast"}, {"t": "Common verbs, adjectives & small words", "es": "lento", "en": "slow"}, {"t": "Common verbs, adjectives & small words", "es": "lleno", "en": "full"}, {"t": "Common verbs, adjectives & small words", "es": "y", "en": "and"}, {"t": "Common verbs, adjectives & small words", "es": "o", "en": "or"}, {"t": "Common verbs, adjectives & small words", "es": "pero", "en": "but"}, {"t": "Common verbs, adjectives & small words", "es": "porque", "en": "because"}, {"t": "Common verbs, adjectives & small words", "es": "con", "en": "with"}, {"t": "Common verbs, adjectives & small words", "es": "sin", "en": "without"}, {"t": "Common verbs, adjectives & small words", "es": "para", "en": "for / in order to"}, {"t": "Common verbs, adjectives & small words", "es": "muy", "en": "very"}, {"t": "Common verbs, adjectives & small words", "es": "más", "en": "more"}, {"t": "Common verbs, adjectives & small words", "es": "también", "en": "also"}, {"t": "Common verbs, adjectives & small words", "es": "todo", "en": "everything / all"}, {"t": "Common verbs, adjectives & small words", "es": "nada", "en": "nothing"}, {"t": "Common verbs, adjectives & small words", "es": "algo", "en": "something"}, {"t": "Common verbs, adjectives & small words", "es": "mucho", "en": "a lot"}, {"t": "Common verbs, adjectives & small words", "es": "¿qué?", "en": "what?"}, {"t": "Common verbs, adjectives & small words", "es": "¿quién?", "en": "who?"}, {"t": "Common verbs, adjectives & small words", "es": "¿dónde?", "en": "where?"}, {"t": "Common verbs, adjectives & small words", "es": "¿cuándo?", "en": "when?"}, {"t": "Common verbs, adjectives & small words", "es": "¿cómo?", "en": "how?"}, {"t": "Common verbs, adjectives & small words", "es": "¿por qué?", "en": "why?"}, {"t": "Argentine slang & expressions", "es": "che", "en": "hey (to get attention)"}, {"t": "Argentine slang & expressions", "es": "dale", "en": "OK / sure / let's go"}, {"t": "Argentine slang & expressions", "es": "re", "en": "very (\"re lindo\" = really nice)"}, {"t": "Argentine slang & expressions", "es": "bárbaro", "en": "great"}, {"t": "Argentine slang & expressions", "es": "genial", "en": "awesome"}, {"t": "Argentine slang & expressions", "es": "joya", "en": "perfect / great"}, {"t": "Argentine slang & expressions", "es": "copado", "en": "cool"}, {"t": "Argentine slang & expressions", "es": "buena onda", "en": "good vibes / nice person"}, {"t": "Argentine slang & expressions", "es": "mala onda", "en": "bad vibes / unfriendly"}, {"t": "Argentine slang & expressions", "es": "posta", "en": "for real / seriously"}, {"t": "Argentine slang & expressions", "es": "al toque", "en": "right away"}, {"t": "Argentine slang & expressions", "es": "¿viste?", "en": "you know? / see?"}, {"t": "Argentine slang & expressions", "es": "laburo", "en": "job / work"}, {"t": "Argentine slang & expressions", "es": "laburar", "en": "to work"}, {"t": "Argentine slang & expressions", "es": "guita", "en": "money"}, {"t": "Argentine slang & expressions", "es": "mango", "en": "a peso (\"no tengo un mango\" = I'm broke)"}, {"t": "Argentine slang & expressions", "es": "bondi", "en": "bus"}, {"t": "Argentine slang & expressions", "es": "finde", "en": "weekend"}, {"t": "Argentine slang & expressions", "es": "birra", "en": "beer"}, {"t": "Argentine slang & expressions", "es": "morfar", "en": "to eat"}, {"t": "Argentine slang & expressions", "es": "fiaca", "en": "laziness"}, {"t": "Argentine slang & expressions", "es": "quilombo", "en": "a mess / chaos (casual, a bit crude)"}, {"t": "Argentine slang & expressions", "es": "trucho", "en": "fake / knockoff"}, {"t": "Argentine slang & expressions", "es": "chamuyo", "en": "smooth talk / BS"}, {"t": "Argentine slang & expressions", "es": "chabón", "en": "guy / dude"}, {"t": "Argentine slang & expressions", "es": "mina", "en": "woman / girl (casual)"}, {"t": "Argentine slang & expressions", "es": "boliche", "en": "nightclub"}, {"t": "Argentine slang & expressions", "es": "afanar", "en": "to steal / to rip off"}, {"t": "Argentine slang & expressions", "es": "garpar", "en": "to pay"}, {"t": "Argentine slang & expressions", "es": "boludo", "en": "dude between close friends, but an insult otherwise; recognize it, use with care"}, {"t": "Verbs with vos", "es": "vos sos", "en": "you are (ser)"}, {"t": "Verbs with vos", "es": "vos estás", "en": "you are (estar)"}, {"t": "Verbs with vos", "es": "vos tenés", "en": "you have (tener)"}, {"t": "Verbs with vos", "es": "vos hacés", "en": "you do (hacer)"}, {"t": "Verbs with vos", "es": "vos vas", "en": "you go (ir)"}, {"t": "Verbs with vos", "es": "vos venís", "en": "you come (venir)"}, {"t": "Verbs with vos", "es": "vos querés", "en": "you want (querer)"}, {"t": "Verbs with vos", "es": "vos podés", "en": "you can (poder)"}, {"t": "Verbs with vos", "es": "vos sabés", "en": "you know (saber)"}, {"t": "Verbs with vos", "es": "vos conocés", "en": "you know someone (conocer)"}, {"t": "Verbs with vos", "es": "vos decís", "en": "you say (decir)"}, {"t": "Verbs with vos", "es": "vos ves", "en": "you see (ver)"}, {"t": "Verbs with vos", "es": "vos das", "en": "you give (dar)"}, {"t": "Verbs with vos", "es": "vos ponés", "en": "you put (poner)"}, {"t": "Verbs with vos", "es": "vos salís", "en": "you go out (salir)"}, {"t": "Verbs with vos", "es": "vos entendés", "en": "you understand (entender)"}, {"t": "Verbs with vos", "es": "vos dormís", "en": "you sleep (dormir)"}, {"t": "Verbs with vos", "es": "vos pedís", "en": "you ask for, to order (pedir)"}, {"t": "Verbs with vos", "es": "vos jugás", "en": "you play (jugar)"}, {"t": "Verbs with vos", "es": "vos pensás", "en": "you think (pensar)"}, {"t": "Verbs with vos", "es": "vos volvés", "en": "you return (volver)"}, {"t": "Verbs with vos", "es": "vos tomás", "en": "you drink, to take (tomar)"}, {"t": "Verbs with vos", "es": "vos trabajás", "en": "you work (trabajar)"}, {"t": "Verbs with vos", "es": "vos comprás", "en": "you buy (comprar)"}, {"t": "Verbs with vos", "es": "vos necesitás", "en": "you need (necesitar)"}];
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'ac-pron-v1';
+let stats = {};
+try { stats = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(stats)); } catch (e) {} };
+
+const topics = [...new Set(DATA.map(d => d.t))];
+let topic = topics[0], deck = [], pos = 0;
+
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+const targets = es => es.split('/').map(x => norm(x.replace(/…|\.\.\./g, ''))).filter(Boolean);
+function lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({length: m + 1}, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+    d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+  return d[m][n];
+}
+// Spell words the way they sound in Argentina, so silent letters and look-alike spellings don't count against him.
+const snd = s => s.replace(/ch/g, '§').replace(/h/g, '').replace(/§/g, 'ch').replace(/v/g, 'b').replace(/ll/g, 'y')
+  .replace(/z/g, 's').replace(/c([ei])/g, 's$1').replace(/qu/g, 'k').replace(/c/g, 'k').replace(/(.)\1/g, '$1');
+function score(heard, es) {
+  return Math.max(score1(heard, es, x => x), score1(heard, es, snd), score1(heard, es, x => snd(x).replace(/ /g, '')));
+}
+function score1(heard, es, f) {
+  const h = f(norm(heard)); if (!h) return 0;
+  let best = 0;
+  for (const t of targets(es).map(f)) {
+    if ((' ' + h + ' ').includes(' ' + t + ' ')) return 1;
+    // compare against the stretch of what was heard closest in length
+    const words = h.split(' '), tw = t.split(' ').length;
+    for (let i = 0; i <= Math.max(0, words.length - tw); i++) {
+      const c = words.slice(i, i + tw).join(' ');
+      best = Math.max(best, 1 - lev(c, t) / Math.max(c.length, t.length));
+    }
+    best = Math.max(best, 1 - lev(h, t) / Math.max(h.length, t.length));
+  }
+  return best;
+}
+
+function buildDeck() {
+  deck = DATA.map((d, i) => i).filter(i => DATA[i].t === topic);
+  // words missed before come first
+  deck.sort((a, b) => ((stats[b]?.miss || 0) - (stats[b]?.ok || 0)) - ((stats[a]?.miss || 0) - (stats[a]?.ok || 0)) || a - b);
+  pos = 0;
+}
+function drawTopics() {
+  $('topics').innerHTML = topics.map(t => `<button aria-pressed="${t === topic}" data-t="${t.replace(/"/g, '&quot;')}">${t.replace(/&/g, '&amp;')}</button>`).join('');
+}
+function cur() { return DATA[deck[pos]]; }
+function show() {
+  const d = cur();
+  $('count').textContent = `${topic} · ${pos + 1} of ${deck.length}`;
+  $('word').textContent = d.es;
+  $('en').textContent = d.en;
+  const n = norm(d.es);
+  $('tip').textContent = /ll|y/.test(n) ? 'Tip: in Argentina, "ll" and "y" sound like "sh".' : '';
+  $('heard').textContent = ''; $('result').textContent = ''; $('result').className = 'result';
+  $('self').classList.toggle('show', !micMode);
+}
+function record(ok) {
+  const i = deck[pos], s = stats[i] || (stats[i] = {ok: 0, miss: 0});
+  ok ? s.ok++ : s.miss++;
+  save(); drawStats();
+  if (!ok && deck.length > 4) { // bring it back a few cards later
+    const at = Math.min(deck.length, pos + 4);
+    deck.splice(at, 0, i);
+  }
+}
+function judge(heard) {
+  const d = cur(), s = score(heard, d.es);
+  $('heard').textContent = heard ? `I heard: "${heard}"` : 'I didn\'t catch anything. Tap Say it and speak a little louder.';
+  const r = $('result');
+  if (!heard) return;
+  if (s >= 0.85) { r.textContent = '¡Muy bien! Correct'; r.className = 'result ok'; record(true); }
+  else if (s >= 0.6) { r.textContent = 'Almost. Try again'; r.className = 'result close'; record(false); }
+  else { r.textContent = 'Not quite. Try again'; r.className = 'result no'; record(false); }
+}
+function drawStats() {
+  let tot = 0, done = 0;
+  $('stats').innerHTML = topics.map(t => {
+    const ids = DATA.map((d, i) => i).filter(i => DATA[i].t === t);
+    const got = ids.filter(i => (stats[i]?.ok || 0) > 0).length;
+    tot += ids.length; done += got;
+    const p = Math.round(got / ids.length * 100);
+    return `<div class="st"><div>${t.replace(/&/g, '&amp;')}<div class="bar"><i style="width:${p}%"></i></div></div><div>${got} / ${ids.length}</div></div>`;
+  }).join('');
+  $('score').textContent = `${done} of ${tot} words said right`;
+}
+
+// ---- listening ----
+// Inside Claude the page uses the platform's dictation; hosted elsewhere it uses Chrome's speech recognition.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const inClaude = !!(window.claude && window.claude.use);
+let dict = null, ready = false, listening = false, micMode = true;
+let heardText = '', partial = '', judged = false, quietT = 0, maxT = 0, stopFn = null;
+
+function setMic(on) {
+  listening = on; $('mic').classList.toggle('on', on);
+  $('mic').textContent = on ? '■ Done' : '🎤 Say it';
+  if (on) $('heard').textContent = 'Listening… say the word now.';
+}
+function noMic(msg) {
+  micMode = false; $('mic').style.display = 'none';
+  $('mode').textContent = msg; $('self').classList.add('show');
+}
+function finish() {
+  if (judged) return;
+  judged = true; clearTimeout(quietT); clearTimeout(maxT);
+  const text = (heardText + ' ' + partial).trim();
+  setMic(false);
+  try { stopFn && stopFn(); } catch (e) {}
+  judge(text);
+}
+// Check the word as soon as he pauses, without waiting for the recognizer to close.
+function gotWords(text, isFinal) {
+  if (isFinal) { heardText = (heardText + ' ' + text).trim(); partial = ''; }
+  else partial = text;
+  const all = (heardText + ' ' + partial).trim();
+  if (all) $('heard').textContent = `I heard: "${all}"`;
+  clearTimeout(quietT);
+  if (score(all, cur().es) >= 0.85) return finish();
+  quietT = setTimeout(finish, isFinal ? 400 : 1200);
+}
+function begin(stop) {
+  heardText = ''; partial = ''; judged = false; stopFn = stop;
+  setMic(true); $('result').textContent = ''; $('result').className = 'result';
+  maxT = setTimeout(finish, 7000);
+}
+function startNative() {
+  const r = new SR(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 3; r.continuous = false;
+  r.onresult = e => {
+    const res = e.results[e.results.length - 1];
+    let best = res[0].transcript, bestS = -1;
+    for (let k = 0; k < res.length; k++) { const s = score(res[k].transcript, cur().es); if (s > bestS) { bestS = s; best = res[k].transcript; } }
+    gotWords(best, res.isFinal);
+  };
+  r.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+      judged = true; clearTimeout(maxT); setMic(false);
+      noMic('The microphone isn\'t allowed here. Say each word out loud, then mark it yourself.');
+    }
+  };
+  r.onend = () => { if (listening) finish(); };
+  begin(() => r.stop());
+  try { r.start(); } catch (e) { finish(); }
+}
+function startDict() {
+  begin(() => dict.stop().catch(() => {}));
+  dict.start().catch(err => {
+    judged = true; clearTimeout(maxT); setMic(false);
+    if (err && err.code === 'not_granted') noMic('Microphone is turned off for this page. Say each word out loud, then mark it yourself.');
+    else $('heard').textContent = 'The microphone didn\'t start. Tap "Say it" again.';
+  });
+}
+$('mic').onclick = () => {
+  if (listening) return finish();
+  if (dict) startDict();
+  else if (!inClaude && SR) startNative();
+  else if (!ready) $('heard').textContent = 'Getting the microphone ready… try again in a moment.';
+  else noMic('Speech recognition isn\'t available here. Say each word out loud, then mark it yourself. Chrome works best.');
+};
+
+if (inClaude) {
+  $('mic').textContent = '🎤 Getting ready…';
+  (async () => {
+    let d = null;
+    // Don't leave him waiting: if the mic isn't offered within 5 seconds, switch to self-check.
+    try { d = await Promise.race([claude.use('dictation'), new Promise(r => setTimeout(() => r(null), 5000))]); } catch (e) {}
+    ready = true;
+    if (!listening) $('mic').textContent = '🎤 Say it';
+    if (d) {
+      dict = d;
+      d.onPartial(({text}) => { if (listening) gotWords(text, false); });
+      d.onFinal(({text}) => { if (listening) gotWords(text, true); });
+      d.onState(({state}) => { if (state === 'idle' && listening) finish(); });
+    } else noMic('The microphone isn\'t available in this view. Open the page in Chrome or the Claude desktop app, or say each word out loud and mark it yourself.');
+  })();
+} else {
+  ready = true;
+  if (!SR) noMic('This browser has no speech recognition. Say each word out loud, then mark it yourself. Chrome works best.');
+}
+
+// ---- navigation ----
+$('next').onclick = () => { pos = (pos + 1) % deck.length; show(); };
+$('prev').onclick = () => { pos = (pos - 1 + deck.length) % deck.length; show(); };
+$('gotit').onclick = () => { record(true); $('next').click(); };
+$('missed').onclick = () => { record(false); $('next').click(); };
+$('topics').onclick = e => { const b = e.target.closest('button'); if (!b) return; topic = b.dataset.t; drawTopics(); buildDeck(); show(); };
+$('reset').onclick = () => { if ($('reset').dataset.c) { stats = {}; save(); drawStats(); buildDeck(); show(); $('reset').textContent = 'Reset progress'; delete $('reset').dataset.c; } else { $('reset').textContent = 'Tap again to erase all progress'; $('reset').dataset.c = 1; } };
+document.addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
+
+const h = window.claude?.hot;
+h?.snapshot(() => ({topic, pos}));
+function start(s) { if (s && topics.includes(s.topic)) topic = s.topic; drawTopics(); buildDeck(); if (s && s.pos < deck.length) pos = s.pos; drawStats(); show(); }
+h?.ready ? h.ready(start) : start(h?.data ?? {});
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
