@@ -110,7 +110,7 @@ function lev(a, b) {
 }
 // Spell words the way they sound in Argentina, so silent letters and look-alike spellings don't count against him.
 const snd = s => s.replace(/ch/g, '§').replace(/h/g, '').replace(/§/g, 'ch').replace(/v/g, 'b').replace(/ll/g, 'y')
-  .replace(/z/g, 's').replace(/c([ei])/g, 's$1').replace(/qu/g, 'k').replace(/c/g, 'k').replace(/(.)\1/g, '$1');
+  .replace(/ao\b/g, 'au').replace(/z/g, 's').replace(/c([ei])/g, 's$1').replace(/qu/g, 'k').replace(/c/g, 'k').replace(/(.)\1/g, '$1');
 function score(heard, es) {
   return Math.max(score1(heard, es, x => x), score1(heard, es, snd), score1(heard, es, x => snd(x).replace(/ /g, '')));
 }
@@ -164,7 +164,7 @@ function judge(heard) {
   $('heard').textContent = heard ? `I heard: "${heard}"` : 'I didn\'t catch anything. Tap Say it and speak a little louder.';
   const r = $('result');
   if (!heard) return;
-  if (s >= 0.85) { r.textContent = '¡Muy bien! Correct'; r.className = 'result ok'; record(true); }
+  if (s >= 0.999) { r.textContent = '¡Muy bien! Correct'; r.className = 'result ok'; record(true); }
   else if (s >= 0.6) { r.textContent = 'Almost. Try again'; r.className = 'result close'; record(false); }
   else { r.textContent = 'Not quite. Try again'; r.className = 'result no'; record(false); }
 }
@@ -211,7 +211,7 @@ function gotWords(text, isFinal) {
   const all = (heardText + ' ' + partial).trim();
   if (all) $('heard').textContent = `I heard: "${all}"`;
   clearTimeout(quietT);
-  if (score(all, cur().es) >= 0.85) return finish();
+  if (score(all, cur().es) >= 0.999) return finish();
   quietT = setTimeout(finish, isFinal ? 600 : 1500);
 }
 function begin(stop) {
@@ -219,16 +219,22 @@ function begin(stop) {
   setMic(true); $('result').textContent = ''; $('result').className = 'result';
   maxT = setTimeout(finish, 7000);
 }
+// Each tap gets its own session number. Safari keeps sending late events from the
+// last word's microphone for a moment after it stops; anything from an old session is ignored.
+let session = 0, activeRec = null, activeEnded = Promise.resolve();
 function startNative() {
-  // Keep the recognizer open until he speaks: Safari can close it after a short silence,
-  // so if it ends before any words came through, start it again until the time runs out.
-  let r = null, live = false, t0 = Date.now();
+  const my = ++session, t0 = Date.now();
+  let r = null, live = false;
+  const mine = () => my === session && listening && !judged;
   const make = () => {
-    r = new SR(); r.lang = 'es-AR'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = true;
-    r.onstart = r.onaudiostart = () => {
-      if (!live && listening) { live = true; $('heard').textContent = '🎤 Go ahead, say the word now.'; }
+    const rec = new SR(); r = rec;
+    rec.lang = 'es-AR'; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = true;
+    let done; activeEnded = new Promise(res => done = res); activeRec = rec;
+    rec.onstart = rec.onaudiostart = () => {
+      if (rec === r && mine() && !live) { live = true; $('heard').textContent = '🎤 Go ahead, say the word now.'; }
     };
-    r.onresult = e => {
+    rec.onresult = e => {
+      if (rec !== r || !mine()) return;
       // Look at every alternative the recognizer offers and keep the closest one.
       let fin = '', inter = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -240,24 +246,32 @@ function startNative() {
       if (fin.trim()) gotWords(fin.trim(), true);
       if (inter.trim()) gotWords(inter.trim(), false);
     };
-    r.onerror = e => {
+    rec.onerror = e => {
+      if (rec !== r || my !== session) return;
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
         judged = true; clearTimeout(maxT); setMic(false);
         noMic('The microphone isn\'t allowed here. Say each word out loud, then mark it yourself.');
       }
     };
-    r.onend = () => {
-      if (!listening || judged) return;
-      const nothing = !(heardText + partial).trim();
-      if (nothing && Date.now() - t0 < 9000) { try { make(); r.start(); } catch (e) { finish(); } }
+    rec.onend = () => {
+      done();
+      if (rec !== r || !mine()) return;
+      // Safari closed it before he spoke: open it again until the time runs out.
+      if (!(heardText + partial).trim() && Date.now() - t0 < 9000) { setTimeout(() => { if (mine()) { make(); try { r.start(); } catch (e) { finish(); } } }, 150); }
       else finish();
     };
   };
-  make();
-  begin(() => { try { r.stop(); } catch (e) {} });
+  begin(() => { try { r && r.abort(); } catch (e) {} });
   clearTimeout(maxT); maxT = setTimeout(finish, 10000);
   $('heard').textContent = 'Starting the mic… wait for "Go ahead."';
-  try { r.start(); } catch (e) { finish(); }
+  // Make sure the last word's microphone is fully closed before opening a new one.
+  const prev = activeRec;
+  try { prev && prev.abort(); } catch (e) {}
+  Promise.race([activeEnded, new Promise(res => setTimeout(res, 600))]).then(() => {
+    if (my !== session || judged) return;
+    make();
+    try { r.start(); } catch (e) { finish(); }
+  });
 }
 function startDict() {
   begin(() => dict.stop().catch(() => {}));
@@ -296,11 +310,16 @@ if (inClaude) {
 }
 
 // ---- navigation ----
-$('next').onclick = () => { pos = (pos + 1) % deck.length; show(); };
-$('prev').onclick = () => { pos = (pos - 1 + deck.length) % deck.length; show(); };
+// Moving to another word stops any listening still going on.
+function cancelListen() {
+  if (listening) { judged = true; clearTimeout(quietT); clearTimeout(maxT); try { stopFn && stopFn(); } catch (e) {} setMic(false); }
+  session++;
+}
+$('next').onclick = () => { cancelListen(); pos = (pos + 1) % deck.length; show(); };
+$('prev').onclick = () => { cancelListen(); pos = (pos - 1 + deck.length) % deck.length; show(); };
 $('gotit').onclick = () => { record(true); $('next').click(); };
 $('missed').onclick = () => { record(false); $('next').click(); };
-$('topics').onclick = e => { const b = e.target.closest('button'); if (!b) return; topic = b.dataset.t; drawTopics(); buildDeck(); show(); };
+$('topics').onclick = e => { const b = e.target.closest('button'); if (!b) return; cancelListen(); topic = b.dataset.t; drawTopics(); buildDeck(); show(); };
 $('reset').onclick = () => { if ($('reset').dataset.c) { stats = {}; save(); drawStats(); buildDeck(); show(); $('reset').textContent = 'Reset progress'; delete $('reset').dataset.c; } else { $('reset').textContent = 'Tap again to erase all progress'; $('reset').dataset.c = 1; } };
 document.addEventListener('keydown', e => { if (e.target.tagName === 'BUTTON' && e.key === ' ') return; if (e.key === 'ArrowRight') $('next').click(); if (e.key === 'ArrowLeft') $('prev').click(); });
 
